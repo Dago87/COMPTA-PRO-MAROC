@@ -7,6 +7,7 @@ import secrets
 from pathlib import Path
 
 from app.paths import (
+    PROJECT_ROOT,
     application_data_directory,
     migrate_legacy_data,
     restrict_file_permissions,
