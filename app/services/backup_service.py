@@ -7,16 +7,17 @@ import os
 import re
 import shutil
 import sqlite3
+import sys
 import tempfile
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Iterator
-from urllib.parse import quote
 
 from app import database
 from app.config import local_backup_directory
+from app.paths import restrict_directory_permissions, restrict_file_permissions
 
 
 logger = logging.getLogger(__name__)
@@ -96,7 +97,7 @@ def update_settings(
     normalized_directory: str | None = None
     if external_directory and external_directory.strip():
         candidate = Path(external_directory.strip()).expanduser()
-        if not candidate.is_absolute() or candidate == Path("/"):
+        if not candidate.is_absolute() or candidate == Path(candidate.anchor):
             raise ValueError("Le dossier externe doit être un chemin absolu autre que la racine du système.")
         normalized_directory = str(candidate)
 
@@ -113,7 +114,7 @@ def update_settings(
 def _integrity_check(path: Path) -> tuple[bool, str]:
     if not path.is_file() or path.stat().st_size == 0:
         return False, "Fichier absent ou vide"
-    uri = f"file:{quote(str(path.resolve()))}?mode=ro"
+    uri = f"{path.resolve().as_uri()}?mode=ro"
     db: sqlite3.Connection | None = None
     try:
         db = sqlite3.connect(uri, uri=True, timeout=5.0)
@@ -161,8 +162,10 @@ def _online_backup(source_path: Path, destination_path: Path) -> None:
 
 
 def _timestamped_backup(source_path: Path, directory: Path, prefix: str) -> Path:
+    directory_existed = directory.exists()
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
-    directory.chmod(0o700)
+    if not directory_existed:
+        restrict_directory_permissions(directory)
     descriptor, temporary_name = tempfile.mkstemp(prefix=".backup-", suffix=".sqlite3", dir=directory)
     os.close(descriptor)
     temporary = Path(temporary_name)
@@ -172,7 +175,7 @@ def _timestamped_backup(source_path: Path, directory: Path, prefix: str) -> Path
         valid, detail = verify_backup(temporary)
         if not valid:
             raise BackupError(f"La sauvegarde créée n’est pas intègre : {detail}")
-        temporary.chmod(0o600)
+        restrict_file_permissions(temporary)
         os.replace(temporary, destination)
     except Exception:
         temporary.unlink(missing_ok=True)
@@ -209,10 +212,11 @@ def _prune_local(directory: Path, keep_daily: int) -> None:
 
 
 def _prune_external(directory: Path, keep_monthly: int, *, directory_fd: int) -> None:
+    names = os.listdir(directory_fd) if directory_fd >= 0 else os.listdir(directory)
     files = sorted(
         (
             directory / name
-            for name in os.listdir(directory_fd)
+            for name in names
             if name.startswith("compta_") and _BACKUP_NAME.fullmatch(name)
         ),
         key=lambda path: path.stat().st_mtime_ns,
@@ -225,7 +229,10 @@ def _prune_external(directory: Path, keep_monthly: int, *, directory_fd: int) ->
             continue
         month = match.group(1)
         if month in months or len(months) >= keep_monthly:
-            os.unlink(path.name, dir_fd=directory_fd)
+            if directory_fd >= 0:
+                os.unlink(path.name, dir_fd=directory_fd)
+            else:
+                path.unlink(missing_ok=True)
             _forget_event("external", path.name)
         else:
             months.add(month)
@@ -257,6 +264,26 @@ def create_local_backup() -> Path:
 
 
 def _mount_points() -> list[Path]:
+    if os.name == "nt":
+        try:
+            import ctypes
+
+            drives = ctypes.windll.kernel32.GetLogicalDrives()
+            return [
+                Path(f"{chr(65 + index)}:\\")
+                for index in range(26)
+                if drives & (1 << index)
+            ]
+        except (AttributeError, OSError):
+            return []
+
+    if sys.platform == "darwin":
+        volumes = Path("/Volumes")
+        try:
+            return [path for path in volumes.iterdir() if path.is_dir()]
+        except OSError:
+            return []
+
     mountinfo = Path("/proc/self/mountinfo")
     if not mountinfo.is_file():
         return []
@@ -282,6 +309,8 @@ def _open_external_destination(directory: str | Path | None) -> Iterator[tuple[P
     if not directory:
         raise BackupError("Aucun dossier externe configuré.")
     candidate = Path(directory).expanduser().resolve()
+    if candidate == Path(candidate.anchor):
+        raise BackupError("Le dossier externe doit se trouver sous un répertoire de stockage.")
     mounts = _mount_points()
     mount = max(
         (path for path in mounts if candidate == path or path in candidate.parents),
@@ -290,6 +319,29 @@ def _open_external_destination(directory: str | Path | None) -> Iterator[tuple[P
     )
     if mount is None:
         raise BackupError("Le support externe configuré n’est pas monté. Aucune copie externe n’a été effectuée.")
+
+    if os.name == "nt":
+        try:
+            if not mount.is_dir():
+                raise BackupError("Le support externe configuré n’est pas monté. Aucune copie externe n’a été effectuée.")
+            existing = candidate
+            while not existing.exists() and existing != existing.parent:
+                existing = existing.parent
+            if not existing.is_dir() or not os.access(existing, os.W_OK):
+                raise BackupError("Le point de montage externe n’est pas accessible en écriture.")
+            candidate.mkdir(parents=True, exist_ok=True)
+            if os.stat(candidate).st_dev != os.stat(mount).st_dev:
+                raise BackupError("Le dossier configuré ne se trouve pas sur le support monté.")
+            if not any(path == mount for path in _mount_points()):
+                raise BackupError("Le support externe a été déconnecté. Aucune copie externe n’a été effectuée.")
+            with tempfile.NamedTemporaryFile(prefix=".compta-test-", dir=candidate, delete=True):
+                pass
+            yield candidate, -1, mount
+        except BackupError:
+            raise
+        except OSError as exc:
+            raise BackupError(f"Le dossier externe n’est pas disponible en écriture : {exc}") from exc
+        return
 
     mount_fd: int | None = None
     destination_fd: int | None = None
@@ -351,28 +403,36 @@ def create_external_backup(source_path: Path) -> Path:
     ):
         destination = directory / source_path.name
         temporary_name = f".{source_path.name}.{uuid.uuid4().hex}.tmp"
+        temporary_path = directory / temporary_name
         final_created = False
         try:
-            destination_fd = os.open(
-                temporary_name,
-                os.O_WRONLY | os.O_CREAT | os.O_EXCL,
-                0o600,
-                dir_fd=directory_fd,
-            )
-            with os.fdopen(destination_fd, "wb") as target, source_path.open("rb") as source:
+            if directory_fd >= 0:
+                destination_fd = os.open(
+                    temporary_name,
+                    os.O_WRONLY | os.O_CREAT | os.O_EXCL,
+                    0o600,
+                    dir_fd=directory_fd,
+                )
+                target_context = os.fdopen(destination_fd, "wb")
+            else:
+                target_context = temporary_path.open("xb")
+            with target_context as target, source_path.open("rb") as source:
                 shutil.copyfileobj(source, target, length=1024 * 1024)
                 target.flush()
                 os.fsync(target.fileno())
 
-            valid, detail = verify_backup(directory / temporary_name)
+            valid, detail = verify_backup(temporary_path)
             if not valid:
                 raise BackupError(f"La copie externe n’est pas intègre : {detail}")
-            os.replace(
-                temporary_name,
-                destination.name,
-                src_dir_fd=directory_fd,
-                dst_dir_fd=directory_fd,
-            )
+            if directory_fd >= 0:
+                os.replace(
+                    temporary_name,
+                    destination.name,
+                    src_dir_fd=directory_fd,
+                    dst_dir_fd=directory_fd,
+                )
+            else:
+                os.replace(temporary_path, destination)
             final_created = True
             valid, detail = verify_backup(destination)
             if not valid:
@@ -380,15 +440,21 @@ def create_external_backup(source_path: Path) -> Path:
             size_bytes = destination.stat().st_size
             _prune_external(directory, int(settings["external_retention"]), directory_fd=directory_fd)
         except Exception:
-            try:
-                os.unlink(temporary_name, dir_fd=directory_fd)
-            except FileNotFoundError:
-                pass
-            if final_created:
+            if directory_fd >= 0:
                 try:
-                    os.unlink(destination.name, dir_fd=directory_fd)
+                    os.unlink(temporary_name, dir_fd=directory_fd)
                 except FileNotFoundError:
                     pass
+            else:
+                temporary_path.unlink(missing_ok=True)
+            if final_created:
+                if directory_fd >= 0:
+                    try:
+                        os.unlink(destination.name, dir_fd=directory_fd)
+                    except FileNotFoundError:
+                        pass
+                else:
+                    destination.unlink(missing_ok=True)
             raise
 
     _record_event_safely(
@@ -416,9 +482,10 @@ def run_backup(*, force_external: bool = False) -> dict[str, object]:
         current_month = datetime.now(timezone.utc).strftime("%Y%m")
         try:
             with _open_external_destination(str(configured)) as (destination, directory_fd, _mount):
+                directory_names = os.listdir(directory_fd) if directory_fd >= 0 else os.listdir(destination)
                 has_this_month = any(
                     (match := _MONTH.fullmatch(name)) and match.group(1) == current_month
-                    for name in os.listdir(directory_fd)
+                    for name in directory_names
                 )
         except BackupError as exc:
             result["external_message"] = str(exc)
@@ -557,7 +624,11 @@ def latest_successful_event(location: str) -> dict[str, object] | None:
 
 
 def _managed_backup_path(location: str, file_name: str) -> Path:
-    if not _BACKUP_NAME.fullmatch(file_name) or Path(file_name).name != file_name:
+    if (
+        not _BACKUP_NAME.fullmatch(file_name)
+        or Path(file_name).name != file_name
+        or PureWindowsPath(file_name).name != file_name
+    ):
         raise InvalidBackupError("Nom de sauvegarde invalide.")
     if location == "local":
         directory = local_backup_directory()
@@ -577,7 +648,7 @@ def _managed_backup_path(location: str, file_name: str) -> Path:
 
 def _copy_database_to_stage(source: Path, target: Path) -> None:
     shutil.copy2(source, target)
-    target.chmod(0o600)
+    restrict_file_permissions(target)
     db = sqlite3.connect(target, timeout=10.0)
     try:
         db.execute("PRAGMA journal_mode = WAL")
@@ -587,6 +658,15 @@ def _copy_database_to_stage(source: Path, target: Path) -> None:
         db.execute("PRAGMA journal_mode = DELETE")
     finally:
         db.close()
+
+
+def _replace_database_file(stage: Path, database_path: Path) -> None:
+    try:
+        os.replace(stage, database_path)
+    except PermissionError as exc:
+        raise BackupError(
+            "Le fichier de base ne peut pas être remplacé. Fermez les autres instances et vérifiez les droits d’écriture."
+        ) from exc
 
 
 def _safety_backup() -> Path:
@@ -635,7 +715,9 @@ def restore_backup(location: str, file_name: str) -> Path:
         finally:
             current.close()
 
-        os.replace(stage, database_path)
+        Path(f"{database_path}-wal").unlink(missing_ok=True)
+        Path(f"{database_path}-shm").unlink(missing_ok=True)
+        _replace_database_file(stage, database_path)
         stage = None
         Path(f"{database_path}-wal").unlink(missing_ok=True)
         Path(f"{database_path}-shm").unlink(missing_ok=True)
@@ -653,7 +735,9 @@ def restore_backup(location: str, file_name: str) -> Path:
                 os.close(recovery_fd)
                 recovery = Path(recovery_name)
                 _copy_database_to_stage(safety, recovery)
-                os.replace(recovery, database_path)
+                Path(f"{database_path}-wal").unlink(missing_ok=True)
+                Path(f"{database_path}-shm").unlink(missing_ok=True)
+                _replace_database_file(recovery, database_path)
                 Path(f"{database_path}-wal").unlink(missing_ok=True)
                 Path(f"{database_path}-shm").unlink(missing_ok=True)
                 database.initialize_database()

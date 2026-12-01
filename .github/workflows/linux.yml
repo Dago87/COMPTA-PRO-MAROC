@@ -41,10 +41,9 @@ jobs:
                 echo "Unsupported package manager in $IMAGE" >&2
                 exit 1
               fi
-              scripts/install-linux.sh
-              .venv/bin/python -m pip install -r requirements-dev.txt
-              scripts/validate-release.sh
-              scripts/build-source-release.sh /tmp/compta-pro-release
+              python3 launcher.py install --dev
+              .venv/bin/python launcher.py validate
+              .venv/bin/python launcher.py build-source --output /tmp/compta-pro-release
               cd /tmp/compta-pro-release
               sha256sum -c COMPTA-PRO-MAROC-source.tar.gz.sha256
             '

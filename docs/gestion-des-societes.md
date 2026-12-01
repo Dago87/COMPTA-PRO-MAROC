@@ -5,18 +5,19 @@
 Depuis la racine du projet, installez les dépendances et démarrez l’application :
 
 ```bash
-python -m pip install -r requirements.txt
-uvicorn app.main:app --host 127.0.0.1 --port 8000
+python launcher.py install
+python launcher.py run
 ```
 
 La page de gestion est disponible à `/companies`. Après avoir enregistré une société, utilisez **Ouvrir le dossier** dans sa ligne pour afficher sa fiche et la sélectionner comme dossier actif. Le nom du dossier actif reste accessible depuis la barre supérieure. La fiche actuelle contient les informations administratives de l’entreprise ; elle ne stocke pas encore de pièces jointes ni d’écritures comptables.
 
-La base est initialisée au premier démarrage dans `database/compta_pro.sqlite3`. Lors de la première ouverture, créez le mot de passe du compte comptable unique. Consultez [les instructions d’installation Linux](installation-linux.md).
+La base est initialisée au premier démarrage dans le dossier de données de l’utilisateur. Lors de la première ouverture, créez le mot de passe du compte comptable unique. Consultez [les instructions d’installation Linux](installation-linux.md).
 
 ## Configuration
 
-- `COMPTA_DB_PATH` permet de choisir un autre chemin SQLite. Un chemin relatif est résolu depuis la racine du projet.
-- `COMPTA_SESSION_SECRET` permet de fournir une clé de signature d’au moins 32 caractères. Sans cette variable, une clé aléatoire est créée une fois dans `database/.session_secret` avec les permissions `0600`.
+- `COMPTA_DB_PATH` permet de choisir un autre chemin SQLite. Un chemin relatif est résolu depuis le dossier de données.
+- `COMPTA_DATA_DIR` permet de choisir le dossier où l’application conserve la base, le secret, les sauvegardes et les journaux.
+- `COMPTA_SESSION_SECRET` permet de fournir une clé de signature d’au moins 32 caractères. Sans cette variable, une clé aléatoire est créée une fois dans le dossier de données de l’utilisateur.
 - `COMPTA_HTTPS_ONLY=1` active l’attribut `Secure` du cookie de session pour un déploiement HTTPS.
 
 Les variables de configuration sont lues dans l’environnement du processus, pas dans un fichier `.env`.

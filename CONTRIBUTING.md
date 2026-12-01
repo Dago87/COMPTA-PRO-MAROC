@@ -14,12 +14,11 @@ Thanks for helping improve COMPTA PRO MAROC. The current scope is local manageme
 Use Python 3.10 or newer, then install the locked runtime and development dependencies:
 
 ```bash
-scripts/install-linux.sh
-.venv/bin/python -m pip install -r requirements-dev.txt
-scripts/validate-release.sh
+python3 launcher.py install --dev
+python3 launcher.py validate
 ```
 
-Pull requests should pass the Linux compatibility workflow and include a short summary of the change and any manual checks performed.
+Pull requests should pass the Linux compatibility and Windows/macOS desktop workflows and include a short summary of the change and any manual checks performed.
 
 ## Contributions and licensing
 

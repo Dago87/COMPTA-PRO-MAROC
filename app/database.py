@@ -8,7 +8,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
 
-from app.config import DATABASE_PATH, PROJECT_ROOT
+from app.config import DATABASE_PATH
+from app.paths import PROJECT_ROOT, restrict_file_permissions
 
 
 SCHEMA_PATH = PROJECT_ROOT / "database" / "schema.sql"
@@ -58,5 +59,4 @@ def initialize_database() -> None:
             Path(f"{DATABASE_PATH}-wal"),
             Path(f"{DATABASE_PATH}-shm"),
         ):
-            if protected_file.exists():
-                protected_file.chmod(0o600)
+            restrict_file_permissions(protected_file)

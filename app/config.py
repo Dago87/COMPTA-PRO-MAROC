@@ -6,17 +6,24 @@ import os
 import secrets
 from pathlib import Path
 
+from app.paths import (
+    application_data_directory,
+    migrate_legacy_data,
+    restrict_file_permissions,
+)
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+DATA_DIRECTORY = application_data_directory()
+migrate_legacy_data(DATA_DIRECTORY)
 
 
 def _database_path() -> Path:
     configured_path = os.environ.get("COMPTA_DB_PATH")
     if not configured_path:
-        return PROJECT_ROOT / "database" / "compta_pro.sqlite3"
+        return DATA_DIRECTORY / "compta_pro.sqlite3"
 
     path = Path(configured_path).expanduser()
-    return path if path.is_absolute() else PROJECT_ROOT / path
+    return path if path.is_absolute() else DATA_DIRECTORY / path
 
 
 DATABASE_PATH = _database_path()
@@ -36,13 +43,13 @@ def _session_secret() -> str:
         secret = secret_path.read_text(encoding="utf-8").strip()
         if len(secret) < 32:
             raise RuntimeError(f"The session secret file is invalid: {secret_path}")
-        secret_path.chmod(0o600)
+        restrict_file_permissions(secret_path)
         return secret
 
     secret = secrets.token_urlsafe(48)
     with os.fdopen(descriptor, "w", encoding="utf-8") as secret_file:
         secret_file.write(secret + "\n")
-    secret_path.chmod(0o600)
+    restrict_file_permissions(secret_path)
     return secret
 
 
@@ -62,4 +69,4 @@ def local_backup_directory() -> Path:
 
         return database.DATABASE_PATH.parent / "backups"
     path = Path(configured).expanduser()
-    return path if path.is_absolute() else PROJECT_ROOT / path
+    return path if path.is_absolute() else DATA_DIRECTORY / path

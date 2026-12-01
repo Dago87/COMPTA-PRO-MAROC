@@ -18,7 +18,7 @@ La phase actuelle conserve le module **Gestion des sociétés**. Elle n’ajoute
 
 ## Données
 
-La base par défaut est `database/compta_pro.sqlite3`; `COMPTA_DB_PATH` peut la déplacer. ICE, IF, RC et TP sont des colonnes `TEXT` et leurs valeurs ne sont pas transformées en nombres. Les sociétés sont conservées après désactivation et un trigger interdit leur suppression définitive.
+La base par défaut est enregistrée dans le dossier de données de l’utilisateur. `COMPTA_DATA_DIR` permet de déplacer ce dossier et `COMPTA_DB_PATH` de choisir un fichier SQLite précis. Au premier démarrage après la mise à jour, les anciennes données de `database/` sont copiées vers ce nouvel emplacement et conservées à l’ancien endroit en secours. ICE, IF, RC et TP sont des colonnes `TEXT` et leurs valeurs ne sont pas transformées en nombres. Les sociétés sont conservées après désactivation et un trigger interdit leur suppression définitive.
 
 Le dossier actif est stocké dans la session signée de l’unique navigateur local. Les sessions du navigateur ne partagent pas ce choix. Aucune table de mouvements comptables n’existe dans cette phase; les futures tables liées à une société devront porter une clé étrangère `company_id` et filtrer chaque lecture et écriture avec le dossier actif.
 
@@ -26,4 +26,4 @@ Le dossier actif est stocké dans la session signée de l’unique navigateur lo
 
 L’application requiert Python 3.10 ou une version plus récente et utilise FastAPI, SQLite, Jinja2 et Pydantic. Elle est lancée avec un seul processus Uvicorn, lié à `127.0.0.1`. SQLite reste le seul stockage applicatif.
 
-`scripts/install-linux.sh` prépare l’environnement Python du compte local, `scripts/run-local.sh` démarre une instance loopback à un seul processus, et `scripts/build-source-release.sh` produit une archive source sans données utilisateur. Voir [l’installation Linux](installation-linux.md) et [la préparation de diffusion](release-checklist.md).
+`launcher.py` prépare l’environnement Python, démarre une seule instance liée à `127.0.0.1`, choisit un port disponible et configure le démarrage automatique de la session utilisateur. Les outils de diffusion créent l’archive source et les builds PyInstaller pour Windows et macOS. Voir [l’installation Linux](installation-linux.md) et [la préparation de diffusion](release-checklist.md).
