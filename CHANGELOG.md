@@ -2,8 +2,8 @@
 
 Notable changes to COMPTA PRO MAROC are recorded here. Versions follow a `MAJOR.MINOR.PATCH` format.
 
-## Unreleased
+## [0.1.0] - 2026-12-01
 
-- Prepare the source repository for public contributions.
-- Add a generic Linux installer and distro compatibility workflow.
-- Document that the current feature scope is local company-record management.
+- First public release of local company-record management for Moroccan accounting offices.
+- Add Linux installation support and CI checks for Ubuntu, Debian, Fedora, and Arch Linux.
+- Include local backups, restore, security, and contributor documentation.
