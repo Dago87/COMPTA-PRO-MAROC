@@ -1,0 +1,18 @@
+{% extends "auth/base.html" %}
+{% block title %}Configuration du compte · COMPTA PRO MAROC{% endblock %}
+{% block content %}
+<section class="auth-panel">
+  <div class="eyebrow">PREMIÈRE UTILISATION</div>
+  <h1>Créer le compte comptable</h1>
+  <p class="auth-description">Ce compte unique protège les dossiers et les sauvegardes de cette installation.</p>
+  {% if error %}<div class="notice notice-error" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" action="/setup" class="auth-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="password">Mot de passe (12 caractères minimum)</label>
+    <input id="password" name="password" type="password" minlength="12" autocomplete="new-password" required>
+    <label for="password_confirmation">Confirmer le mot de passe</label>
+    <input id="password_confirmation" name="password_confirmation" type="password" minlength="12" autocomplete="new-password" required>
+    <button class="button button-primary" type="submit">Créer le compte</button>
+  </form>
+</section>
+{% endblock %}

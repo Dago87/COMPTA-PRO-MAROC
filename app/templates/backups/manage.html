@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Sauvegardes · COMPTA PRO MAROC{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <div class="eyebrow">PROTECTION DES DONNÉES</div>
+    <h1>Sauvegardes</h1>
+    <p class="page-subtitle">Les copies sont vérifiées avec SQLite avant d’être conservées ou restaurées.</p>
+  </div>
+  <form method="post" action="/backups/create">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="button button-primary" type="submit">Créer une sauvegarde</button>
+  </form>
+</section>
+
+{% if notice %}<div class="notice notice-{{ notice.kind }}" role="status">{{ notice.message }}</div>{% endif %}
+
+<section class="backup-summary" aria-label="Dernières sauvegardes réussies">
+  <article class="backup-status-card">
+    <span class="backup-status-icon" aria-hidden="true">▣</span>
+    <div><span class="context-label">DERNIÈRE SAUVEGARDE LOCALE</span>
+      <strong>{{ last_local.modified_at|date_time_fr if last_local else "Aucune sauvegarde vérifiée" }}</strong>
+      <small>{{ last_local.file_name if last_local else local_directory }}</small>
+    </div>
+  </article>
+  <article class="backup-status-card">
+    <span class="backup-status-icon" aria-hidden="true">↗</span>
+    <div><span class="context-label">DERNIÈRE SAUVEGARDE USB</span>
+      <strong>{{ last_external.modified_at|date_time_fr if last_external else "Aucune sauvegarde vérifiée" }}</strong>
+      <small>{{ last_external.file_name if last_external else external_status }}</small>
+    </div>
+  </article>
+</section>
+
+<section class="panel backup-config-panel">
+  <div class="panel-heading"><div><h2>Configuration</h2><p>La sauvegarde locale s’exécute automatiquement toutes les 24 heures après le démarrage de l’application.</p></div></div>
+  <form class="backup-config" method="post" action="/backups/configure">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="backup-config-local">
+      <span class="field-label">Dossier local</span>
+      <code>{{ local_directory }}</code>
+      <small>Définissez la variable d’environnement COMPTA_LOCAL_BACKUP_DIR pour le modifier.</small>
+    </div>
+    <div class="field field-wide">
+      <label for="external_directory">Dossier du disque USB (chemin absolu)</label>
+      <input id="external_directory" name="external_directory" value="{{ settings.external_directory or '' }}" placeholder="/media/comptable/SAUVEGARDE/COMPTA-PRO" autocomplete="off">
+      <small class="external-status {{ 'external-status-ready' if external_available else 'external-status-unavailable' }}">{{ external_status }}</small>
+    </div>
+    <div class="form-grid form-grid-two backup-retention-fields">
+      <div class="field"><label for="local_retention">Conservation locale (jours)</label><input id="local_retention" name="local_retention" type="number" min="1" max="365" value="{{ settings.local_retention }}" required></div>
+      <div class="field"><label for="external_retention">Conservation USB (mois)</label><input id="external_retention" name="external_retention" type="number" min="1" max="120" value="{{ settings.external_retention }}" required></div>
+    </div>
+    <div class="form-actions"><button class="button button-outline" type="submit">Enregistrer la configuration</button></div>
+  </form>
+</section>
+
+<section class="panel backup-history-panel">
+  <div class="panel-heading"><div><h2>Historique local</h2><p>{{ local_history|length }} élément(s) disponibles, copies de sécurité avant restauration incluses.</p></div></div>
+  {% if local_history %}
+    <div class="table-wrap"><table class="backup-table"><thead><tr><th>DATE</th><th>FICHIER</th><th>TAILLE</th><th>VÉRIFICATION</th><th>ACTION</th></tr></thead><tbody>
+      {% for backup in local_history %}<tr>
+        <td>{{ backup.modified_at|date_time_fr }}</td><td><code>{{ backup.file_name }}</code></td><td>{{ backup.size_bytes|size_fr }}</td>
+        <td><span class="backup-verification {{ 'verification-ok' if backup.verified else 'verification-failed' }}">{{ backup.verification_message }}</span></td>
+        <td>{% if backup.verified and backup.restore_available %}<form class="restore-form" method="post" action="/backups/local/{{ backup.file_name }}/restore">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label class="sr-only" for="confirm-local-{{ loop.index }}">Saisissez RESTAURER pour confirmer</label>
+          <input id="confirm-local-{{ loop.index }}" name="confirmation" placeholder="RESTAURER" autocomplete="off" required>
+          <button class="button button-small button-quiet" type="submit">Restaurer</button>
+        </form>{% else %}<span class="muted">Indisponible</span>{% endif %}</td>
+      </tr>{% endfor %}
+    </tbody></table></div>
+  {% else %}<div class="backup-empty">Aucune sauvegarde locale n’a encore été créée.</div>{% endif %}
+</section>
+
+<section class="panel backup-history-panel">
+  <div class="panel-heading"><div><h2>Historique USB</h2><p>{{ external_status }}</p></div></div>
+  {% if external_history %}
+    <div class="table-wrap"><table class="backup-table"><thead><tr><th>DATE</th><th>FICHIER</th><th>TAILLE</th><th>VÉRIFICATION</th><th>ACTION</th></tr></thead><tbody>
+      {% for backup in external_history %}<tr>
+        <td>{{ backup.modified_at|date_time_fr }}</td><td><code>{{ backup.file_name }}</code></td><td>{{ backup.size_bytes|size_fr }}</td>
+        <td><span class="backup-verification {{ 'verification-ok' if backup.verified else 'verification-failed' }}">{{ backup.verification_message }}</span></td>
+        <td>{% if backup.verified and backup.restore_available %}<form class="restore-form" method="post" action="/backups/external/{{ backup.file_name }}/restore">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label class="sr-only" for="confirm-external-{{ loop.index }}">Saisissez RESTAURER pour confirmer</label>
+          <input id="confirm-external-{{ loop.index }}" name="confirmation" placeholder="RESTAURER" autocomplete="off" required>
+          <button class="button button-small button-quiet" type="submit">Restaurer</button>
+        </form>{% else %}<span class="muted">Indisponible</span>{% endif %}</td>
+      </tr>{% endfor %}
+    </tbody></table></div>
+  {% else %}<div class="backup-empty">Aucune sauvegarde USB disponible. Vérifiez le chemin et connectez le disque configuré.</div>{% endif %}
+</section>
+<p class="retention-note"><span aria-hidden="true">ⓘ</span> Avant une restauration, la base actuelle est sauvegardée automatiquement. La restauration vérifie la copie et refuse de démarrer si une autre opération utilise la base.</p>
+{% endblock %}

@@ -1,0 +1,13 @@
+.aider*
+.~lock.*#
+__pycache__/
+*.py[cod]
+.venv/
+.env
+database/*.sqlite3
+database/*.sqlite3-*
+database/.session_secret
+database/backups/
+tests/__pycache__/
+.pytest_cache/
+dist/

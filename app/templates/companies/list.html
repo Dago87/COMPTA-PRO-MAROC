@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block title %}Sociétés · COMPTA PRO MAROC{% endblock %}
+
+{% block content %}
+<section class="page-heading">
+  <div>
+    <div class="eyebrow">PARAMÉTRAGE</div>
+    <h1>Gestion des sociétés</h1>
+    <p class="page-subtitle">Centralisez vos entreprises et choisissez le dossier comptable à utiliser.</p>
+  </div>
+  <a class="button button-primary" href="/companies/new"><span aria-hidden="true">＋</span> Nouvelle société</a>
+</section>
+
+{% if notice %}
+  <div class="notice notice-{{ notice_kind }}" role="status">{{ notice }}</div>
+{% endif %}
+
+<section class="summary-card" aria-label="Résumé des sociétés">
+  {% set active_count = companies|selectattr("is_active")|list|length %}
+  <div class="summary-icon" aria-hidden="true">▦</div>
+  <div><strong>{{ companies|length }}</strong><span>{{ "société enregistrée" if companies|length == 1 else "sociétés enregistrées" }}</span></div>
+  <div class="summary-divider"></div>
+  <div><strong>{{ active_count }}</strong><span>{{ "société active" if active_count == 1 else "sociétés actives" }}</span></div>
+</section>
+
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <h2>Vos sociétés</h2>
+      <p>Choisissez « Ouvrir le dossier » pour accéder à sa fiche. Les dossiers désactivés restent conservés.</p>
+    </div>
+  </div>
+
+  {% if companies %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">SOCIÉTÉ</th>
+            <th scope="col">IDENTIFIANTS</th>
+            <th scope="col">VILLE</th>
+            <th scope="col">DÉBUT D’EXERCICE</th>
+            <th scope="col">STATUT</th>
+            <th scope="col"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for company in companies %}
+          <tr>
+            <td>
+              <div class="company-cell">
+                <span class="company-avatar" aria-hidden="true">{{ company.company_name[:1]|upper }}</span>
+                <span class="company-copy"><strong>{{ company.company_name }}</strong><small>{{ company.legal_form }}</small></span>
+              </div>
+            </td>
+            <td>
+              <div class="identifier-list">
+                {% if company.ice %}<span>ICE <b>{{ company.ice }}</b></span>{% endif %}
+                {% if company.tax_identifier %}<span>IF <b>{{ company.tax_identifier }}</b></span>{% endif %}
+                {% if company.commercial_register %}<span>RC <b>{{ company.commercial_register }}</b></span>{% endif %}
+                {% if company.professional_tax %}<span>TP <b>{{ company.professional_tax }}</b></span>{% endif %}
+                {% if not company.ice and not company.tax_identifier and not company.commercial_register and not company.professional_tax %}<span class="muted">—</span>{% endif %}
+              </div>
+            </td>
+            <td>{{ company.city or "—" }}</td>
+            <td>{{ company.fiscal_year_start|date_fr }}</td>
+            <td>
+              {% if company.is_active %}
+                <span class="badge badge-active"><span></span>Active</span>
+              {% else %}
+                <span class="badge badge-inactive"><span></span>Inactive</span>
+              {% endif %}
+              {% if active_company and active_company.id == company.id %}<span class="selected-label">Dossier sélectionné</span>{% endif %}
+            </td>
+            <td class="actions-cell">
+              {% if company.is_active %}
+                <form method="post" action="/companies/{{ company.id }}/open">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button class="button button-small button-primary" type="submit">Ouvrir le dossier</button>
+                </form>
+                <form method="post" action="/companies/{{ company.id }}/deactivate">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button class="button button-small button-quiet" type="submit">Désactiver</button>
+                </form>
+              {% else %}
+                <form method="post" action="/companies/{{ company.id }}/activate">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button class="button button-small button-outline" type="submit">Réactiver</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <div class="empty-icon" aria-hidden="true">▦</div>
+      <h3>Aucune société pour le moment</h3>
+      <p>Ajoutez une société pour créer son dossier de travail.</p>
+      <a class="button button-primary" href="/companies/new">Enregistrer une société</a>
+    </div>
+  {% endif %}
+</section>
+<p class="retention-note"><span aria-hidden="true">ⓘ</span> La désactivation conserve le dossier. Aucune suppression définitive n’est proposée.</p>
+{% endblock %}

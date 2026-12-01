@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}Erreur · COMPTA PRO MAROC{% endblock %}
+
+{% block content %}
+<section class="error-panel">
+  <div class="eyebrow">ERREUR {{ status_code }}</div>
+  <h1>Cette action n’a pas abouti</h1>
+  <p>{{ message }}</p>
+  <a class="button button-primary" href="/companies">Retour aux sociétés</a>
+</section>
+{% endblock %}

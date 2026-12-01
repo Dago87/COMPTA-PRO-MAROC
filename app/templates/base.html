@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6fa">
+  <title>{% block title %}COMPTA PRO MAROC{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='/css/app.css') }}">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/companies" aria-label="COMPTA PRO MAROC, accueil">
+        <span class="brand-mark">CP</span>
+        <span class="brand-copy"><strong>COMPTA PRO</strong><small>MAROC</small></span>
+      </a>
+      <div class="sidebar-label">ESPACE DE TRAVAIL</div>
+      <nav class="main-nav" aria-label="Navigation principale">
+        <a class="nav-link {{ 'nav-link-active' if request.url.path.startswith('/companies') else '' }}" href="/companies">
+          <span class="nav-icon" aria-hidden="true">▦</span>
+          <span>Sociétés</span>
+        </a>
+        <a class="nav-link {{ 'nav-link-active' if request.url.path.startswith('/backups') else '' }}" href="/backups">
+          <span class="nav-icon" aria-hidden="true">↻</span>
+          <span>Sauvegardes</span>
+        </a>
+      </nav>
+      <div class="sidebar-footer">
+        <span class="status-dot"></span>
+        <span>Application locale</span>
+      </div>
+    </aside>
+
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-context">
+          <span class="context-label">DOSSIER ACTIF</span>
+          {% if active_company %}
+            <a class="active-company-name" href="/companies/{{ active_company.id }}" title="Ouvrir le dossier actif">{{ active_company.company_name }} <span aria-hidden="true">↗</span></a>
+          {% else %}
+            <span class="no-active-company">Aucun dossier sélectionné</span>
+          {% endif %}
+        </div>
+        {% if request.session.get('authenticated') %}
+          <form class="logout-form" method="post" action="/logout">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token_for(request) }}">
+            <button class="button button-small button-outline" type="submit">Déconnexion</button>
+          </form>
+        {% else %}
+          <span class="topbar-avatar" aria-hidden="true">CP</span>
+        {% endif %}
+      </header>
+
+      <main class="page-content">
+        {% block content %}{% endblock %}
+      </main>
+      <footer class="page-footer">COMPTA PRO MAROC <span>·</span> Gestion des sociétés</footer>
+    </div>
+  </div>
+</body>
+</html>

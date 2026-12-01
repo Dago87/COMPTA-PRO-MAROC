@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6fa">
+  <title>{% block title %}COMPTA PRO MAROC{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='/css/app.css') }}">
+</head>
+<body class="auth-page">
+  <main class="auth-shell">
+    <a class="brand auth-brand" href="/" aria-label="COMPTA PRO MAROC">
+      <span class="brand-mark">CP</span>
+      <span class="brand-copy"><strong>COMPTA PRO</strong><small>MAROC</small></span>
+    </a>
+    {% block content %}{% endblock %}
+    <p class="auth-footer">Application locale · Accès réservé à l’ordinateur local</p>
+  </main>
+</body>
+</html>

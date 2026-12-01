@@ -1,0 +1,16 @@
+{% extends "auth/base.html" %}
+{% block title %}Connexion · COMPTA PRO MAROC{% endblock %}
+{% block content %}
+<section class="auth-panel">
+  <div class="eyebrow">ACCÈS LOCAL</div>
+  <h1>Connexion</h1>
+  <p class="auth-description">Connectez-vous au compte comptable unique.</p>
+  {% if error %}<div class="notice notice-error" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" action="/login" class="auth-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="password">Mot de passe</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
+    <button class="button button-primary" type="submit">Se connecter</button>
+  </form>
+</section>
+{% endblock %}

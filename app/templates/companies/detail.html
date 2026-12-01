@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block title %}{{ company.company_name }} · Dossier · COMPTA PRO MAROC{% endblock %}
+
+{% block content %}
+<div class="breadcrumbs"><a href="/companies">Sociétés</a><span aria-hidden="true">/</span><span>Dossier de {{ company.company_name }}</span></div>
+
+<section class="page-heading">
+  <div>
+    <div class="eyebrow">DOSSIER ENTREPRISE</div>
+    <h1>{{ company.company_name }}</h1>
+    <p class="page-subtitle">{{ company.legal_form }} · Début d’exercice {{ company.fiscal_year_start|date_fr }}</p>
+  </div>
+  {% if active_company and active_company.id == company.id %}
+    <span class="badge badge-active dossier-active-badge"><span></span>Dossier actif</span>
+  {% elif company.is_active %}
+    <form method="post" action="/companies/{{ company.id }}/open">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token_for(request) }}">
+      <button class="button button-primary" type="submit">Ouvrir et activer ce dossier</button>
+    </form>
+  {% else %}
+    <form method="post" action="/companies/{{ company.id }}/activate">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token_for(request) }}">
+      <button class="button button-outline" type="submit">Réactiver ce dossier</button>
+    </form>
+  {% endif %}
+</section>
+
+<section class="panel dossier-overview">
+  <div class="panel-heading">
+    <div>
+      <h2>Informations de l’entreprise</h2>
+      <p>Fiche administrative enregistrée pour ce dossier.</p>
+    </div>
+  </div>
+  <dl class="dossier-fields">
+    <div><dt>Raison sociale</dt><dd>{{ company.company_name }}</dd></div>
+    <div><dt>Forme juridique</dt><dd>{{ company.legal_form or "—" }}</dd></div>
+    <div><dt>ICE</dt><dd>{{ company.ice or "—" }}</dd></div>
+    <div><dt>Identifiant fiscal (IF)</dt><dd>{{ company.tax_identifier or "—" }}</dd></div>
+    <div><dt>Registre de commerce (RC)</dt><dd>{{ company.commercial_register or "—" }}</dd></div>
+    <div><dt>Taxe professionnelle (TP)</dt><dd>{{ company.professional_tax or "—" }}</dd></div>
+    <div><dt>Adresse</dt><dd>{{ company.address or "—" }}</dd></div>
+    <div><dt>Ville</dt><dd>{{ company.city or "—" }}</dd></div>
+    <div><dt>Début d’exercice</dt><dd>{{ company.fiscal_year_start|date_fr }}</dd></div>
+    <div><dt>État</dt><dd>{{ "Active" if company.is_active else "Inactive" }}</dd></div>
+  </dl>
+</section>
+
+<div class="dossier-notice">
+  <strong>Contenu du dossier</strong>
+  <p>Cette version permet de consulter les informations de l’entreprise et de sélectionner le dossier actif. Le stockage de documents et les écrans de comptabilité ne sont pas encore disponibles.</p>
+</div>
+<a class="button button-outline dossier-back" href="/companies">Retour à la liste des sociétés</a>
+{% endblock %}

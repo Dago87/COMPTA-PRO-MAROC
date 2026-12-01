@@ -1,0 +1,50 @@
+name: Linux compatibility
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  distro:
+    name: ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - ubuntu:24.04
+          - debian:stable-slim
+          - fedora:latest
+          - archlinux:latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install dependencies and validate
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE:/workspace" \
+            --workdir /workspace \
+            --env IMAGE \
+            "$IMAGE" bash -euo pipefail -c '
+              if command -v apt-get >/dev/null 2>&1; then
+                apt-get update
+                DEBIAN_FRONTEND=noninteractive apt-get install -y python3 python3-pip python3-venv
+              elif command -v dnf >/dev/null 2>&1; then
+                dnf install -y python3 python3-pip
+              elif command -v pacman >/dev/null 2>&1; then
+                pacman -Sy --noconfirm python python-pip
+              else
+                echo "Unsupported package manager in $IMAGE" >&2
+                exit 1
+              fi
+              scripts/install-linux.sh
+              .venv/bin/python -m pip install -r requirements-dev.txt
+              scripts/validate-release.sh
+              scripts/build-source-release.sh /tmp/compta-pro-release
+              cd /tmp/compta-pro-release
+              sha256sum -c COMPTA-PRO-MAROC-source.tar.gz.sha256
+            '

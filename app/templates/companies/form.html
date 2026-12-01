@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}Nouvelle société · COMPTA PRO MAROC{% endblock %}
+
+{% block content %}
+<div class="breadcrumbs"><a href="/companies">Sociétés</a><span aria-hidden="true">/</span><span>Nouvelle société</span></div>
+<section class="page-heading form-heading">
+  <div>
+    <div class="eyebrow">NOUVEAU DOSSIER</div>
+    <h1>Enregistrer une société</h1>
+    <p class="page-subtitle">Renseignez les informations de l’entreprise. Les identifiants sont conservés tels que saisis.</p>
+  </div>
+</section>
+
+{% if errors.form %}
+  <div class="notice notice-error" role="alert">{{ errors.form|join(" ") }}</div>
+{% endif %}
+
+<form class="form-panel" method="post" action="/companies" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="form-section">
+    <div class="form-section-heading"><span class="section-number">01</span><div><h2>Informations générales</h2><p>Informations principales du dossier.</p></div></div>
+    <div class="form-grid">
+      <div class="field field-wide">
+        <label for="company_name">Raison sociale <span class="required">*</span></label>
+        <input id="company_name" name="company_name" value="{{ values.get('company_name', '') or '' }}" maxlength="200" required autocomplete="organization" aria-invalid="{{ 'true' if errors.company_name else 'false' }}">
+        {% for error in errors.company_name or [] %}<small class="field-error">{{ error }}</small>{% endfor %}
+      </div>
+      <div class="field">
+        <label for="legal_form">Forme juridique <span class="required">*</span></label>
+        <input id="legal_form" name="legal_form" value="{{ values.get('legal_form', '') or '' }}" maxlength="100" placeholder="SARL, SARL AU, SA…" required aria-invalid="{{ 'true' if errors.legal_form else 'false' }}">
+        {% for error in errors.legal_form or [] %}<small class="field-error">{{ error }}</small>{% endfor %}
+      </div>
+      <div class="field">
+        <label for="fiscal_year_start">Début de l’exercice comptable <span class="required">*</span></label>
+        <input id="fiscal_year_start" name="fiscal_year_start" type="date" value="{{ values.get('fiscal_year_start', '') or '' }}" required aria-invalid="{{ 'true' if errors.fiscal_year_start else 'false' }}">
+        {% for error in errors.fiscal_year_start or [] %}<small class="field-error">{{ error }}</small>{% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="form-section">
+    <div class="form-section-heading"><span class="section-number">02</span><div><h2>Identifiants</h2><p>Les valeurs restent des champs texte afin de conserver leur présentation.</p></div></div>
+    <div class="form-grid form-grid-two">
+      <div class="field"><label for="ice">ICE</label><input id="ice" name="ice" value="{{ values.get('ice', '') or '' }}" maxlength="100" inputmode="text" aria-invalid="{{ 'true' if errors.ice else 'false' }}">{% for error in errors.ice or [] %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
+      <div class="field"><label for="tax_identifier">Identifiant fiscal (IF)</label><input id="tax_identifier" name="tax_identifier" value="{{ values.get('tax_identifier', '') or '' }}" maxlength="100" aria-invalid="{{ 'true' if errors.tax_identifier else 'false' }}">{% for error in errors.tax_identifier or [] %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
+      <div class="field"><label for="commercial_register">Registre de commerce (RC)</label><input id="commercial_register" name="commercial_register" value="{{ values.get('commercial_register', '') or '' }}" maxlength="100" aria-invalid="{{ 'true' if errors.commercial_register else 'false' }}">{% for error in errors.commercial_register or [] %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
+      <div class="field"><label for="professional_tax">Taxe professionnelle (TP)</label><input id="professional_tax" name="professional_tax" value="{{ values.get('professional_tax', '') or '' }}" maxlength="100" aria-invalid="{{ 'true' if errors.professional_tax else 'false' }}">{% for error in errors.professional_tax or [] %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
+    </div>
+  </div>
+
+  <div class="form-section">
+    <div class="form-section-heading"><span class="section-number">03</span><div><h2>Coordonnées</h2><p>Adresse du siège ou de l’établissement.</p></div></div>
+    <div class="form-grid">
+      <div class="field field-wide"><label for="address">Adresse</label><input id="address" name="address" value="{{ values.get('address', '') or '' }}" maxlength="500" autocomplete="street-address" aria-invalid="{{ 'true' if errors.address else 'false' }}">{% for error in errors.address or [] %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
+      <div class="field"><label for="city">Ville</label><input id="city" name="city" value="{{ values.get('city', '') or '' }}" maxlength="120" autocomplete="address-level2" aria-invalid="{{ 'true' if errors.city else 'false' }}">{% for error in errors.city or [] %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
+    </div>
+  </div>
+
+  <div class="form-actions">
+    <a class="button button-outline" href="/companies">Annuler</a>
+    <button class="button button-primary" type="submit">Enregistrer la société</button>
+  </div>
+</form>
+<p class="form-footnote"><span class="required">*</span> Champs requis pour créer le dossier.</p>
+{% endblock %}
